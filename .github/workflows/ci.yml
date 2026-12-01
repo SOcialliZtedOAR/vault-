@@ -37,6 +37,29 @@ jobs:
       - name: Build
         run: npm run build
 
+  pruefen:
+    name: Linter und Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Code holen
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Abhängigkeiten
+        run: npm ci
+
+      - name: Linter
+        run: npm run lint
+
+      - name: Tests
+        run: npm test
+
   geheimnisse:
     name: Geheimnisse
     runs-on: ubuntu-latest
@@ -94,7 +117,7 @@ jobs:
 
   veroeffentlichen:
     name: Veröffentlichen
-    needs: [bauen, e2e]
+    needs: [bauen, pruefen, e2e, geheimnisse]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     environment: production
     runs-on: ubuntu-latest

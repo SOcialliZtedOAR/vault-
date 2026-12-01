@@ -59,8 +59,9 @@ test("an explicit process-env override wins over the file", () => {
   assert.equal(merged.PATH, "/usr/bin");
 });
 
-test("the template ships auth off", () => {
-  assert.deepEqual(readAppEnv(projectRoot()), { VITE_AUTH_ENABLED: "false" });
+test("this workspace does not ship auth off", () => {
+  // `.grok/app-env.json` is not in git. Missing means on; only an explicit "false" is off.
+  assert.notEqual(readAppEnv(projectRoot()).VITE_AUTH_ENABLED, "false");
 });
 
 test("vite loadEnv resolves the wrapped value", () => {
@@ -80,7 +81,8 @@ test("the wrapped command runs with the app env applied", async () => {
     "-e",
     PRINT_FLAG,
   ]);
-  assert.equal(stdout, "false");
+  const shipped = readAppEnv(projectRoot()).VITE_AUTH_ENABLED;
+  assert.equal(stdout, shipped === undefined ? "undefined" : shipped);
 });
 
 test("the wrapped command sees an explicit override, not the file value", async () => {
@@ -124,5 +126,6 @@ test("the CLI still runs when invoked through a symlinked path", async () => {
     "-e",
     PRINT_FLAG,
   ]);
-  assert.equal(stdout, "false");
+  const shipped = readAppEnv(projectRoot()).VITE_AUTH_ENABLED;
+  assert.equal(stdout, shipped === undefined ? "undefined" : shipped);
 });
