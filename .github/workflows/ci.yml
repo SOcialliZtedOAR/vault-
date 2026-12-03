@@ -79,15 +79,25 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Gitleaks
+      - name: Scanner-Cache
+        id: scanner-cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/scanner
+          key: scanner-${{ runner.os }}-gitleaks-8.30.0-trufflehog-3.100.1
+
+      - name: Scanner holen
+        if: steps.scanner-cache.outputs.cache-hit != 'true'
         run: |
-          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz | tar -xz gitleaks
-          ./gitleaks detect --source . --config .gitleaks.toml --redact --no-banner
+          mkdir -p .cache/scanner
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz | tar -xz -C .cache/scanner gitleaks
+          curl -sSfL https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_linux_amd64.tar.gz | tar -xz -C .cache/scanner trufflehog
+
+      - name: Gitleaks
+        run: .cache/scanner/gitleaks detect --source . --config .gitleaks.toml --redact --no-banner
 
       - name: TruffleHog
-        run: |
-          curl -sSfL https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_linux_amd64.tar.gz | tar -xz trufflehog
-          ./trufflehog git file://. --no-update --fail --github-actions --results=verified,unknown,unverified
+        run: .cache/scanner/trufflehog git file://. --no-update --fail --github-actions --results=verified,unknown,unverified
 
   e2e:
     name: Ende-zu-Ende
@@ -108,8 +118,20 @@ jobs:
       - name: Abhängigkeiten
         run: npm ci
 
+      - name: Browser-Cache
+        id: browser-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
       - name: Browser
+        if: steps.browser-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+
+      - name: Browser-Bibliotheken
+        if: steps.browser-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
 
       - name: Tests
         run: npm run e2e
@@ -156,6 +178,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Vercel vorbereiten
         if: steps.gate.outputs.ready == 'true'
