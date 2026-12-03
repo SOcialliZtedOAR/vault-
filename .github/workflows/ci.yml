@@ -37,6 +37,15 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Build sichern
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@v4
+        with:
+          name: vercel-output
+          path: .vercel/output
+          include-hidden-files: true
+          retention-days: 1
+
   pruefen:
     name: Linter und Tests
     runs-on: ubuntu-latest
@@ -121,7 +130,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     environment: production
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     env:
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
@@ -147,11 +156,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-
-      - name: Abhängigkeiten
-        if: steps.gate.outputs.ready == 'true'
-        run: npm ci
 
       - name: Vercel vorbereiten
         if: steps.gate.outputs.ready == 'true'
@@ -159,12 +163,15 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: npx --yes vercel@56.1.0 pull --yes --environment=production
 
-      - name: Build
+      - name: Build holen
         if: steps.gate.outputs.ready == 'true'
-        run: npm run build
+        uses: actions/download-artifact@v4
+        with:
+          name: vercel-output
+          path: .vercel/output
 
       - name: Nach Vercel
         if: steps.gate.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: npx --yes vercel@56.1.0 deploy --prebuilt --prod
+        run: npx --yes vercel@56.1.0 deploy --prebuilt --archive=tgz --prod
