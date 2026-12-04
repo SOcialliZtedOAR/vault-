@@ -118,12 +118,16 @@ jobs:
       - name: Abhängigkeiten
         run: npm ci
 
+      - name: Playwright-Version
+        id: playwright-version
+        run: echo "version=$(npx playwright --version | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
+
       - name: Browser-Cache
         id: browser-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ms-playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: ms-playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
       - name: Browser
         if: steps.browser-cache.outputs.cache-hit != 'true'
@@ -178,12 +182,19 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
+      - name: Vercel-CLI-Cache
+        if: steps.gate.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: .cache/npm-vercel
+          key: vercel-cli-${{ runner.os }}-56.1.0
 
       - name: Vercel vorbereiten
         if: steps.gate.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NPM_CONFIG_CACHE: ${{ github.workspace }}/.cache/npm-vercel
         run: npx --yes vercel@56.1.0 pull --yes --environment=production
 
       - name: Build holen
@@ -197,4 +208,5 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NPM_CONFIG_CACHE: ${{ github.workspace }}/.cache/npm-vercel
         run: npx --yes vercel@56.1.0 deploy --prebuilt --archive=tgz --prod
