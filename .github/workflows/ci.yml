@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: halle-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   bauen:
@@ -35,14 +35,23 @@ jobs:
           restore-keys: |
             npm-${{ runner.os }}-node22-
 
+      - name: Modul-Cache
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+
       - name: Abhängigkeiten
-        run: npm ci
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
 
-      - name: Typen
-        run: npm run typecheck
-
-      - name: Build
-        run: npm run build
+      - name: Typen und Build
+        run: |
+          npm run typecheck &
+          typecheck_pid=$!
+          npm run build
+          wait "$typecheck_pid"
 
       - name: Build sichern
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -74,8 +83,16 @@ jobs:
           restore-keys: |
             npm-${{ runner.os }}-node22-
 
+      - name: Modul-Cache
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+
       - name: Abhängigkeiten
-        run: npm ci
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
 
       - name: Linter
         run: npm run lint
@@ -136,8 +153,16 @@ jobs:
           restore-keys: |
             npm-${{ runner.os }}-node22-
 
+      - name: Modul-Cache
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+
       - name: Abhängigkeiten
-        run: npm ci
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
 
       - name: Playwright-Abhängigkeit
         id: playwright-version
