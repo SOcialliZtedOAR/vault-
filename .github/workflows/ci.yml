@@ -26,7 +26,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
+      - name: npm-Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-node22-
 
       - name: Abhängigkeiten
         run: npm ci
@@ -58,7 +65,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
+      - name: npm-Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-node22-
 
       - name: Abhängigkeiten
         run: npm ci
@@ -113,21 +127,38 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
+      - name: npm-Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-node22-
 
       - name: Abhängigkeiten
         run: npm ci
 
-      - name: Playwright-Version
+      - name: Playwright-Abhängigkeit
         id: playwright-version
-        run: echo "version=$(npx playwright --version | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
+        run: |
+          node --input-type=module -e "
+            import { createHash } from 'node:crypto';
+            import { readFileSync } from 'node:fs';
+            const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+            const pkg = lock.packages['node_modules/playwright-core'];
+            if (!pkg?.version || !pkg?.integrity) process.exit(1);
+            const stamp = createHash('sha256').update(pkg.version + '\n' + pkg.integrity).digest('hex').slice(0, 16);
+            process.stdout.write('version=' + pkg.version + '\n');
+            process.stdout.write('stamp=' + stamp + '\n');
+          " >> "$GITHUB_OUTPUT"
 
       - name: Browser-Cache
         id: browser-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ms-playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+          key: ms-playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ steps.playwright-version.outputs.stamp }}
 
       - name: Browser
         if: steps.browser-cache.outputs.cache-hit != 'true'
