@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: halle-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   bauen:
@@ -26,16 +26,41 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
+      - name: npm-Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-node22-
+
+      - name: Modul-Cache
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
 
       - name: Abhängigkeiten
-        run: npm ci
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
 
-      - name: Typen
-        run: npm run typecheck
+      - name: Typen und Build
+        run: |
+          npm run typecheck &
+          typecheck_pid=$!
+          npm run build
+          wait "$typecheck_pid"
 
-      - name: Build
-        run: npm run build
+      - name: Build sichern
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@v4
+        with:
+          name: vercel-output
+          path: .vercel/output
+          include-hidden-files: true
+          retention-days: 1
 
   pruefen:
     name: Linter und Tests
@@ -49,10 +74,25 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
+      - name: npm-Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-node22-
+
+      - name: Modul-Cache
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
 
       - name: Abhängigkeiten
-        run: npm ci
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
 
       - name: Linter
         run: npm run lint
@@ -70,15 +110,25 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Gitleaks
+      - name: Scanner-Cache
+        id: scanner-cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/scanner
+          key: scanner-${{ runner.os }}-gitleaks-8.30.0-trufflehog-3.100.1
+
+      - name: Scanner holen
+        if: steps.scanner-cache.outputs.cache-hit != 'true'
         run: |
-          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz | tar -xz gitleaks
-          ./gitleaks detect --source . --config .gitleaks.toml --redact --no-banner
+          mkdir -p .cache/scanner
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz | tar -xz -C .cache/scanner gitleaks
+          curl -sSfL https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_linux_amd64.tar.gz | tar -xz -C .cache/scanner trufflehog
+
+      - name: Gitleaks
+        run: .cache/scanner/gitleaks detect --source . --config .gitleaks.toml --redact --no-banner
 
       - name: TruffleHog
-        run: |
-          curl -sSfL https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_linux_amd64.tar.gz | tar -xz trufflehog
-          ./trufflehog git file://. --no-update --fail --github-actions --results=verified,unknown,unverified
+        run: .cache/scanner/trufflehog git file://. --no-update --fail --github-actions --results=verified,unknown,unverified
 
   e2e:
     name: Ende-zu-Ende
@@ -94,13 +144,54 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
+      - name: npm-Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-node22-
+
+      - name: Modul-Cache
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
 
       - name: Abhängigkeiten
-        run: npm ci
+        if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline
+
+      - name: Playwright-Abhängigkeit
+        id: playwright-version
+        run: |
+          node --input-type=module -e "
+            import { createHash } from 'node:crypto';
+            import { readFileSync } from 'node:fs';
+            const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+            const pkg = lock.packages['node_modules/playwright-core'];
+            if (!pkg?.version || !pkg?.integrity) process.exit(1);
+            const stamp = createHash('sha256').update(pkg.version + '\n' + pkg.integrity).digest('hex').slice(0, 16);
+            process.stdout.write('version=' + pkg.version + '\n');
+            process.stdout.write('stamp=' + stamp + '\n');
+          " >> "$GITHUB_OUTPUT"
+
+      - name: Browser-Cache
+        id: browser-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ steps.playwright-version.outputs.stamp }}
 
       - name: Browser
+        if: steps.browser-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+
+      - name: Browser-Bibliotheken
+        if: steps.browser-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
 
       - name: Tests
         run: npm run e2e
@@ -121,7 +212,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     environment: production
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     env:
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
@@ -147,24 +238,31 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
-      - name: Abhängigkeiten
+      - name: Vercel-CLI-Cache
         if: steps.gate.outputs.ready == 'true'
-        run: npm ci
+        uses: actions/cache@v4
+        with:
+          path: .cache/npm-vercel
+          key: vercel-cli-${{ runner.os }}-56.1.0
 
       - name: Vercel vorbereiten
         if: steps.gate.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NPM_CONFIG_CACHE: ${{ github.workspace }}/.cache/npm-vercel
         run: npx --yes vercel@56.1.0 pull --yes --environment=production
 
-      - name: Build
+      - name: Build holen
         if: steps.gate.outputs.ready == 'true'
-        run: npm run build
+        uses: actions/download-artifact@v4
+        with:
+          name: vercel-output
+          path: .vercel/output
 
       - name: Nach Vercel
         if: steps.gate.outputs.ready == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: npx --yes vercel@56.1.0 deploy --prebuilt --prod
+          NPM_CONFIG_CACHE: ${{ github.workspace }}/.cache/npm-vercel
+        run: npx --yes vercel@56.1.0 deploy --prebuilt --archive=tgz --prod
