@@ -214,8 +214,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - name: Geheimnisse prüfen
         id: gate
@@ -226,7 +226,7 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::VERCEL_TOKEN oder die Projekt-Variablen fehlen. Deployment übersprungen."
+            echo "::warning::VERCEL_TOKEN oder die Projekt-Secrets fehlen. Deployment übersprungen."
           fi
 
       - name: Code holen
