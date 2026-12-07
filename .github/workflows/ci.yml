@@ -20,15 +20,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Code holen
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
+          package-manager-cache: false
 
       - name: npm-Cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.npm
           key: npm-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
@@ -37,7 +38,7 @@ jobs:
 
       - name: Modul-Cache
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: node_modules
           key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
@@ -55,7 +56,7 @@ jobs:
 
       - name: Build sichern
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: vercel-output
           path: .vercel/output
@@ -68,15 +69,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Code holen
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
+          package-manager-cache: false
 
       - name: npm-Cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.npm
           key: npm-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
@@ -85,7 +87,7 @@ jobs:
 
       - name: Modul-Cache
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: node_modules
           key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
@@ -106,13 +108,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Code holen
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
       - name: Scanner-Cache
         id: scanner-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .cache/scanner
           key: scanner-${{ runner.os }}-gitleaks-8.30.0-trufflehog-3.100.1
@@ -138,15 +140,16 @@ jobs:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
     steps:
       - name: Code holen
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
+          package-manager-cache: false
 
       - name: npm-Cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.npm
           key: npm-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
@@ -155,7 +158,7 @@ jobs:
 
       - name: Modul-Cache
         id: modules
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: node_modules
           key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
@@ -180,7 +183,7 @@ jobs:
 
       - name: Browser-Cache
         id: browser-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ steps.playwright-version.outputs.stamp }}
@@ -198,7 +201,7 @@ jobs:
 
       - name: Spuren sichern
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: playwright-spuren
           path: |
@@ -231,17 +234,18 @@ jobs:
 
       - name: Code holen
         if: steps.gate.outputs.ready == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Node 22
         if: steps.gate.outputs.ready == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
+          package-manager-cache: false
 
       - name: Vercel-CLI-Cache
         if: steps.gate.outputs.ready == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .cache/npm-vercel
           key: vercel-cli-${{ runner.os }}-56.1.0
@@ -255,7 +259,7 @@ jobs:
 
       - name: Build holen
         if: steps.gate.outputs.ready == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: vercel-output
           path: .vercel/output
