@@ -145,14 +145,36 @@ async function createPgliteSql(): Promise<Sql> {
     const doneRows = await pg.query<{ name: string }>(
       "select name from _migrations",
     );
-    const done = doneRows.rows.map((r) => r.name);
-    for (const { name, path } of pendingMigrations(Object.keys(migrations), done)) {
+    const done = new Set(doneRows.rows.map((r) => r.name));
+    for (const { name, path } of pendingMigrations(Object.keys(migrations), [...done])) {
       // Apply + record atomically (parity with scripts/migrate.mjs) so a failed
       // statement can't leave a file half-applied but untracked.
       await pg.transaction(async (tx) => {
         await tx.exec(migrations[path]);
         await tx.query("insert into _migrations (name) values ($1)", [name]);
       });
+      done.add(name);
+    }
+    // Prisma's history is one folder per migration. The basename is always
+    // migration.sql, so the key is the folder, not the file name.
+    const prismaMigrations = import.meta.glob("/prisma/migrations/*/migration.sql", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }) as Record<string, string>;
+    const prismaPending = Object.entries(prismaMigrations)
+      .map(([path, sql]) => ({
+        name: `prisma/${path.split("/").at(-2)}`,
+        sql,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    for (const { name, sql } of prismaPending) {
+      if (done.has(name)) continue;
+      await pg.transaction(async (tx) => {
+        await tx.exec(sql);
+        await tx.query("insert into _migrations (name) values ($1)", [name]);
+      });
+      done.add(name);
     }
   };
   const pass = (globalRef.__pgliteMigrateChain__ ?? Promise.resolve())

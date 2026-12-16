@@ -412,12 +412,14 @@ export const GAMES = [
 	}),
 	g({
 		id: "tape-war",
+		code: "TAPE",
 		title: "Tape War",
 		era: "8-bit",
 		yearStyle: 1981,
 		rarity: "common",
 		blurb: "Zwei Kassetten, ein Frequenzkrieg. Die Epoche steht auf dem Label.",
-		playable: false,
+		playable: true,
+		engine: "tape",
 		rewards: {
 			sats: 8,
 			xp: 40
@@ -426,12 +428,14 @@ export const GAMES = [
 	}),
 	g({
 		id: "lantern-link",
+		code: "LAMP",
 		title: "Lantern Link",
 		era: "multiplayer",
 		yearStyle: 1993,
 		rarity: "rare",
 		blurb: "Vier Laternen, ein Kabel durchs Wohnzimmer. Jahr und Epoche reichen.",
-		playable: false,
+		playable: true,
+		engine: "lantern",
 		rewards: {
 			sats: 12,
 			xp: 55
@@ -440,12 +444,14 @@ export const GAMES = [
 	}),
 	g({
 		id: "merkle-maze",
+		code: "MERK",
 		title: "Merkle-Irrgarten",
 		era: "bitcoin",
 		yearStyle: 2014,
 		rarity: "epic",
 		blurb: "Jeder Gang ist ein Hash des vorherigen. Zurück geht nicht.",
-		playable: false,
+		playable: true,
+		engine: "merkle",
 		rewards: {
 			sats: 18,
 			xp: 70
@@ -454,12 +460,14 @@ export const GAMES = [
 	}),
 	g({
 		id: "phosphor-sieve",
+		code: "SIEB",
 		title: "Phosphor-Sieb",
 		era: "arcade",
 		yearStyle: 1978,
 		rarity: "common",
 		blurb: "Staub aus der ersten Reihe. Der Kern sitzt in einer Sohle, nicht in der Fläche.",
-		playable: false,
+		playable: true,
+		engine: "sieve",
 		rewards: {
 			sats: 8,
 			xp: 40
@@ -468,12 +476,14 @@ export const GAMES = [
 	}),
 	g({
 		id: "sector-zero",
+		code: "SEKT",
 		title: "Sektor Null",
 		era: "dos",
 		yearStyle: 1995,
 		rarity: "rare",
 		blurb: "Drei Stifte, ein Kontakt. Nur die Zahl der Treffer wird verraten.",
-		playable: false,
+		playable: true,
+		engine: "sector",
 		rewards: {
 			sats: 12,
 			xp: 55

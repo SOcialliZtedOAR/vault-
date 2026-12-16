@@ -15,21 +15,49 @@ function Filing({ game, onFinish, lead }: { game: Game; onFinish: (score: number
   return <FieldStudy game={game} lead={lead} onFinish={onFinish} />;
 }
 
-export function DigPit({ game, onFinish }: { game: Game; onFinish: (score: number, win: boolean) => void }) {
-  if (game.id === "lantern-link") return <LanternCut game={game} onFinish={onFinish} />;
-  if (game.id === "merkle-maze") return <MerkleCut game={game} onFinish={onFinish} />;
-  if (game.id === "phosphor-sieve") return <CoreDrill game={game} onFinish={onFinish} />;
-  if (game.id === "sector-zero") return <PinPress game={game} onFinish={onFinish} />;
-  return <BrushPit game={game} onFinish={onFinish} />;
+export function DigPit({
+  game,
+  onFinish,
+  depth = 0,
+}: {
+  game: Game;
+  onFinish: (score: number, win: boolean) => void;
+  depth?: number;
+}) {
+  const brush = Math.max(5, LIMIT - depth);
+  const cable = Math.max(6, LIMIT - depth);
+  const cut = Math.max(5, LIMIT - depth);
+  const probes = Math.max(3, PROBES - Math.min(depth, 1));
+  const reads = Math.max(4, READS - depth);
+  if (game.id === "lantern-link") return <LanternCut game={game} onFinish={onFinish} limit={cable} depth={depth} />;
+  if (game.id === "merkle-maze") return <MerkleCut game={game} onFinish={onFinish} limit={cut} depth={depth} />;
+  if (game.id === "phosphor-sieve") return <CoreDrill game={game} onFinish={onFinish} probes={probes} depth={depth} />;
+  if (game.id === "sector-zero") return <PinPress game={game} onFinish={onFinish} reads={reads} depth={depth} />;
+  return <BrushPit game={game} onFinish={onFinish} limit={brush} depth={depth} />;
 }
 
-function BrushPit({ game, onFinish }: { game: Game; onFinish: (score: number, win: boolean) => void }) {
+function layerLead(depth: number, lead: string) {
+  if (depth <= 0) return lead;
+  return `Tiefere Schicht. ${lead}`;
+}
+
+function BrushPit({
+  game,
+  onFinish,
+  limit,
+  depth,
+}: {
+  game: Game;
+  onFinish: (score: number, win: boolean) => void;
+  limit: number;
+  depth: number;
+}) {
   const [relic, setRelic] = useState(() => ({
     x: Math.floor(Math.random() * SIZE),
     y: Math.floor(Math.random() * SIZE),
   }));
   const [open, setOpen] = useState<Record<string, number>>({});
-  const [left, setLeft] = useState(LIMIT);
+  const [left, setLeft] = useState(limit);
   const [best, setBest] = useState(SIZE * 2);
   const [phase, setPhase] = useState<"dig" | "file" | "empty">("dig");
   const [note, setNote] = useState("Jeder Stich nennt den Abstand zum Kern. Kleiner ist näher.");
@@ -60,19 +88,19 @@ function BrushPit({ game, onFinish }: { game: Game; onFinish: (score: number, wi
   const reset = () => {
     setRelic({ x: Math.floor(Math.random() * SIZE), y: Math.floor(Math.random() * SIZE) });
     setOpen({});
-    setLeft(LIMIT);
+    setLeft(limit);
     setBest(SIZE * 2);
     setPhase("dig");
     setNote("Neue Lage. Der Kern liegt woanders.");
   };
 
   if (phase === "file") {
-    return <Filing game={game} lead="Der Kern liegt frei. Richtiges Jahr und richtige Epoche legen die Karte ins Archiv." onFinish={onFinish} />;
+    return <Filing game={game} lead={layerLead(depth, "Der Kern liegt frei. Richtiges Jahr und richtige Epoche legen die Karte ins Archiv.")} onFinish={onFinish} />;
   }
 
   return (
     <div className="grid gap-3">
-      <p className="font-mono text-sm text-muted tabular-nums">Bürsten {left}/{LIMIT}</p>
+      <p className="font-mono text-sm text-muted tabular-nums">Bürsten {left}/{limit}</p>
       <div className="grid grid-cols-5 gap-2" role="grid" aria-label={`Bürste ${game.title}`}>
         {Array.from({ length: SIZE * SIZE }, (_, index) => {
           const x = index % SIZE;
@@ -107,7 +135,17 @@ function BrushPit({ game, onFinish }: { game: Game; onFinish: (score: number, wi
 
 const LANTERN = ["######", "#S...#", "#.##.#", "#....#", "##..L#", "######"];
 
-function LanternCut({ game, onFinish }: { game: Game; onFinish: (score: number, win: boolean) => void }) {
+function LanternCut({
+  game,
+  onFinish,
+  limit,
+  depth,
+}: {
+  game: Game;
+  onFinish: (score: number, win: boolean) => void;
+  limit: number;
+  depth: number;
+}) {
   const cols = LANTERN[0]!.length;
   const start = { x: 1, y: 1 };
   const [path, setPath] = useState<{ x: number; y: number }[]>([start]);
@@ -133,7 +171,7 @@ function LanternCut({ game, onFinish }: { game: Game; onFinish: (score: number, 
       setNote("Nur an das freie Ende ansetzen.");
       return;
     }
-    if (used >= LIMIT) {
+    if (used >= limit) {
       setNote("Acht Glieder sind verlegt. Löse das letzte, wenn die Laterne noch dunkel ist.");
       return;
     }
@@ -148,12 +186,12 @@ function LanternCut({ game, onFinish }: { game: Game; onFinish: (score: number, 
   };
 
   if (phase === "file") {
-    return <Filing game={game} lead="Die Laterne brennt. Jahr und Epoche legen die Karte ins Archiv." onFinish={onFinish} />;
+    return <Filing game={game} lead={layerLead(depth, "Die Laterne brennt. Jahr und Epoche legen die Karte ins Archiv.")} onFinish={onFinish} />;
   }
 
   return (
     <div className="grid gap-3">
-      <p className="font-mono text-sm text-muted tabular-nums">Glieder {used}/{LIMIT}</p>
+      <p className="font-mono text-sm text-muted tabular-nums">Glieder {used}/{limit}</p>
       <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} role="grid" aria-label={`Kabel ${game.title}`}>
         {LANTERN.flatMap((row, y) =>
           row.split("").map((mark, x) => {
@@ -192,13 +230,23 @@ function placeRelic() {
   return next;
 }
 
-function MerkleCut({ game, onFinish }: { game: Game; onFinish: (score: number, win: boolean) => void }) {
+function MerkleCut({
+  game,
+  onFinish,
+  limit,
+  depth,
+}: {
+  game: Game;
+  onFinish: (score: number, win: boolean) => void;
+  limit: number;
+  depth: number;
+}) {
   const [relic, setRelic] = useState(placeRelic);
   const [head, setHead] = useState({ x: 0, y: 0 });
   const [open, setOpen] = useState<Record<string, number>>({
     "0,0": Math.abs(relic.x) + Math.abs(relic.y),
   });
-  const [left, setLeft] = useState(LIMIT);
+  const [left, setLeft] = useState(limit);
   const [phase, setPhase] = useState<"dig" | "file" | "empty">("dig");
   const [note, setNote] = useState("Nur die Nachbarzelle der letzten Lage. Zurück geht nicht.");
 
@@ -231,18 +279,18 @@ function MerkleCut({ game, onFinish }: { game: Game; onFinish: (score: number, w
     setRelic(next);
     setHead({ x: 0, y: 0 });
     setOpen({ "0,0": Math.abs(next.x) + Math.abs(next.y) });
-    setLeft(LIMIT);
+    setLeft(limit);
     setPhase("dig");
     setNote("Neuer Schnitt. Zurück geht wieder nicht.");
   };
 
   if (phase === "file") {
-    return <Filing game={game} lead="Der Schnitt trifft den Kern. Jahr und Epoche legen die Karte ins Archiv." onFinish={onFinish} />;
+    return <Filing game={game} lead={layerLead(depth, "Der Schnitt trifft den Kern. Jahr und Epoche legen die Karte ins Archiv.")} onFinish={onFinish} />;
   }
 
   return (
     <div className="grid gap-3">
-      <p className="font-mono text-sm text-muted tabular-nums">Lagen {left}/{LIMIT}</p>
+      <p className="font-mono text-sm text-muted tabular-nums">Lagen {left}/{limit}</p>
       <div className="grid grid-cols-5 gap-2" role="grid" aria-label={`Schnitt ${game.title}`}>
         {Array.from({ length: SIZE * SIZE }, (_, index) => {
           const x = index % SIZE;
@@ -280,25 +328,35 @@ function MerkleCut({ game, onFinish }: { game: Game; onFinish: (score: number, w
 const DEPTHS = 8;
 const PROBES = 4;
 
-function CoreDrill({ game, onFinish }: { game: Game; onFinish: (score: number, win: boolean) => void }) {
+function CoreDrill({
+  game,
+  onFinish,
+  probes,
+  depth,
+}: {
+  game: Game;
+  onFinish: (score: number, win: boolean) => void;
+  probes: number;
+  depth: number;
+}) {
   const [core, setCore] = useState(() => Math.floor(Math.random() * DEPTHS));
   const [mark, setMark] = useState<Record<number, "high" | "low" | "hit">>({});
-  const [left, setLeft] = useState(PROBES);
+  const [left, setLeft] = useState(probes);
   const [phase, setPhase] = useState<"dig" | "file" | "empty">("dig");
   const [note, setNote] = useState("Vier Sonden. Höher heißt zur ersten Sohle, tiefer zum Grund.");
 
-  const probe = (depth: number) => {
-    if (phase !== "dig" || mark[depth]) return;
+  const probe = (sole: number) => {
+    if (phase !== "dig" || mark[sole]) return;
     const nextLeft = left - 1;
-    if (depth === core) {
-      setMark((current) => ({ ...current, [depth]: "hit" }));
+    if (sole === core) {
+      setMark((current) => ({ ...current, [sole]: "hit" }));
       setLeft(nextLeft);
       setPhase("file");
       setNote("Die Sonde trifft den Kern.");
       return;
     }
-    const side = depth < core ? "low" : "high";
-    setMark((current) => ({ ...current, [depth]: side }));
+    const side = sole < core ? "low" : "high";
+    setMark((current) => ({ ...current, [sole]: side }));
     setLeft(nextLeft);
     if (nextLeft <= 0) {
       setPhase("empty");
@@ -311,27 +369,27 @@ function CoreDrill({ game, onFinish }: { game: Game; onFinish: (score: number, w
   const reset = () => {
     setCore(Math.floor(Math.random() * DEPTHS));
     setMark({});
-    setLeft(PROBES);
+    setLeft(probes);
     setPhase("dig");
     setNote("Neue Säule. Vier Sonden.");
   };
 
   if (phase === "file") {
-    return <Filing game={game} lead="Der Kern liegt in der Säule. Jahr und Epoche legen die Karte ins Archiv." onFinish={onFinish} />;
+    return <Filing game={game} lead={layerLead(depth, "Der Kern liegt in der Säule. Jahr und Epoche legen die Karte ins Archiv.")} onFinish={onFinish} />;
   }
 
   return (
     <div className="grid gap-3">
-      <p className="font-mono text-sm text-muted tabular-nums">Sonden {left}/{PROBES}</p>
+      <p className="font-mono text-sm text-muted tabular-nums">Sonden {left}/{probes}</p>
       <div className="grid gap-2" role="list" aria-label={`Bohrung ${game.title}`}>
-        {Array.from({ length: DEPTHS }, (_, depth) => {
-          const side = mark[depth];
+        {Array.from({ length: DEPTHS }, (_, sole) => {
+          const side = mark[sole];
           return (
             <button
-              key={depth}
+              key={sole}
               type="button"
               disabled={phase !== "dig" || side != null}
-              onClick={() => probe(depth)}
+              onClick={() => probe(sole)}
               className={cn(
                 "min-h-11 rounded-md border px-3 text-left font-mono text-sm",
                 side === "hit"
@@ -341,7 +399,7 @@ function CoreDrill({ game, onFinish }: { game: Game; onFinish: (score: number, w
                     : "border-border bg-surface text-fg",
               )}
             >
-              Sohle {depth + 1}
+              Sohle {sole + 1}
               {side === "low" ? " · tiefer" : side === "high" ? " · höher" : ""}
             </button>
           );
@@ -356,10 +414,20 @@ function CoreDrill({ game, onFinish }: { game: Game; onFinish: (score: number, w
 const PINS = 3;
 const READS = 6;
 
-function PinPress({ game, onFinish }: { game: Game; onFinish: (score: number, win: boolean) => void }) {
+function PinPress({
+  game,
+  onFinish,
+  reads,
+  depth,
+}: {
+  game: Game;
+  onFinish: (score: number, win: boolean) => void;
+  reads: number;
+  depth: number;
+}) {
   const [secret, setSecret] = useState(() => Array.from({ length: PINS }, () => Math.floor(Math.random() * 3)));
   const [pins, setPins] = useState([0, 0, 0]);
-  const [left, setLeft] = useState(READS);
+  const [left, setLeft] = useState(reads);
   const [hits, setHits] = useState<number | null>(null);
   const [phase, setPhase] = useState<"dig" | "file" | "empty">("dig");
   const [note, setNote] = useState("Drehe die Stifte, dann lies den Kontakt ab.");
@@ -391,20 +459,20 @@ function PinPress({ game, onFinish }: { game: Game; onFinish: (score: number, wi
   const reset = () => {
     setSecret(Array.from({ length: PINS }, () => Math.floor(Math.random() * 3)));
     setPins([0, 0, 0]);
-    setLeft(READS);
+    setLeft(reads);
     setHits(null);
     setPhase("dig");
     setNote("Neue Stifte. Sechs Ablesungen.");
   };
 
   if (phase === "file") {
-    return <Filing game={game} lead="Der Kontakt sitzt. Jahr und Epoche legen die Karte ins Archiv." onFinish={onFinish} />;
+    return <Filing game={game} lead={layerLead(depth, "Der Kontakt sitzt. Jahr und Epoche legen die Karte ins Archiv.")} onFinish={onFinish} />;
   }
 
   return (
     <div className="grid gap-3">
       <p className="font-mono text-sm text-muted tabular-nums">
-        Ablesungen {left}/{READS}
+        Ablesungen {left}/{reads}
         {hits != null ? ` · zuletzt ${hits}/${PINS}` : ""}
       </p>
       <div className="grid grid-cols-3 gap-2">
