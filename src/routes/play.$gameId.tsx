@@ -13,14 +13,19 @@ import { DigPit } from "@/components/empire/DigPit";
 import { GenesisRun } from "@/components/empire/games/GenesisRun";
 import { HalvingHero } from "@/components/empire/games/HalvingHero";
 import { HashRush } from "@/components/empire/games/HashRush";
+import { LanternLink } from "@/components/empire/games/LanternLink";
+import { MerkleMaze } from "@/components/empire/games/MerkleMaze";
 import { ModemMarathon } from "@/components/empire/games/ModemMarathon";
 import { NeonKeirin } from "@/components/empire/games/NeonKeirin";
 import { PeerPong } from "@/components/empire/games/PeerPong";
+import { PhosphorSieve } from "@/components/empire/games/PhosphorSieve";
 import { PhosphorSerpent } from "@/components/empire/games/PhosphorSerpent";
 import { RasterLight } from "@/components/empire/games/RasterLight";
 import { SatoshiSolitaire } from "@/components/empire/games/SatoshiSolitaire";
+import { SectorZero } from "@/components/empire/games/SectorZero";
 import { SignalMatch } from "@/components/empire/games/SignalMatch";
 import { SpriteSaga } from "@/components/empire/games/SpriteSaga";
+import { TapeWar } from "@/components/empire/games/TapeWar";
 import { VaultBreaker } from "@/components/empire/games/VaultBreaker";
 import { VaultRacer } from "@/components/empire/games/VaultRacer";
 import { Btn, PageHead, Panel, RarityText } from "@/components/empire/ui";
@@ -58,6 +63,11 @@ function Cabinet({ game, onFinish }: { game: Game; onFinish: (score: number, win
   if (game.engine === "tower") return <CoinTower onFinish={onFinish} />;
   if (game.engine === "hop") return <BlockHop onFinish={onFinish} />;
   if (game.engine === "lights") return <RasterLight onFinish={onFinish} />;
+  if (game.engine === "tape") return <TapeWar onFinish={onFinish} />;
+  if (game.engine === "lantern") return <LanternLink onFinish={onFinish} />;
+  if (game.engine === "merkle") return <MerkleMaze onFinish={onFinish} />;
+  if (game.engine === "sieve") return <PhosphorSieve onFinish={onFinish} />;
+  if (game.engine === "sector") return <SectorZero onFinish={onFinish} />;
   return <DigPit game={game} onFinish={onFinish} />;
 }
 

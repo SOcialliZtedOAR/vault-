@@ -62,7 +62,7 @@ export function FieldStudy({
     <div className="grid gap-4">
       <p className="text-sm text-muted">
         {lead ??
-          "Dieser Automat ist noch nicht spielbar. Ordne ihn ein — richtiges Jahr und richtige Epoche legen die Karte ins Archiv."}
+          "Ordne Jahr und Epoche. Beides richtig schreibt den Fund ins Grabungsbuch."}
       </p>
       <div>
         <p className="mb-2 font-mono text-xs text-muted">Jahr</p>

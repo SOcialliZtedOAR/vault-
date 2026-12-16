@@ -25,7 +25,7 @@ export type Grant = {
 
 type Actions = {
   setHandle: (handle: string) => void;
-  grantRun: (gameId: string, score: number, win: boolean) => Grant;
+  grantRun: (gameId: string, score: number, win: boolean, source?: "dig") => Grant;
   toggleWishlist: (gameId: string) => void;
   linkWallet: (provider: WalletLink["provider"], address: string) => { ok: true } | { ok: false; error: string };
   unlinkWallet: () => void;
@@ -65,7 +65,7 @@ export const useEmpire = create<EmpireState>()(
         const next = handle.trim().replace(/\s+/g, " ").slice(0, 24);
         set({ handle: next || "Archivar" });
       },
-      grantRun: (gameId, score, win) => {
+      grantRun: (gameId, score, win, source) => {
         const game = GAMES.find((item) => item.id === gameId);
         const empty: Grant = { xp: 0, sats: 0, newCard: false, best: score, achievements: [], already: false };
         if (!game) return empty;
@@ -97,8 +97,9 @@ export const useEmpire = create<EmpireState>()(
         if (game.engine === "hash" && hashPower >= 40) fresh.push("miner-online");
         const clears = win ? { ...state.clears, [gameId]: true as const } : state.clears;
         const draft: EmpireData = { ...state, ownedCards: card.ownedCards, clears };
-        if (!game.playable && win && !already) fresh.push("digger");
-        if (!game.playable && archiveClearCount(draft) >= 3) fresh.push("curator");
+        const pit = DIGS.find((dig) => dig.gameId === gameId);
+        if (pit && win && !already) fresh.push("digger");
+        if (pit && archiveClearCount(draft) >= 3) fresh.push("curator");
         const achievements = withAchievements(state.achievements, card.ownedCards, fresh);
         const gained = achievements.filter((id) => !state.achievements.includes(id));
         let log = state.log;
@@ -106,12 +107,12 @@ export const useEmpire = create<EmpireState>()(
         else if (win && already) log = pushLog(log, `Nochmal ${game.title}: neuer Lauf, keine zweite Karte.`);
         const finds = state.finds ?? [];
         const nextFinds =
-          !game.playable && win && !already
+          pit && win && (source === "dig" || !already)
             ? [
                 ...finds,
                 {
                   gameId,
-                  pitId: DIGS.find((dig) => dig.gameId === gameId)?.id ?? gameId,
+                  pitId: pit.id,
                   at: Date.now(),
                 },
               ]

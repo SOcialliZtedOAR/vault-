@@ -33,7 +33,12 @@ export type Engine =
   | "trial"
   | "tower"
   | "hop"
-  | "lights";
+  | "lights"
+  | "tape"
+  | "lantern"
+  | "merkle"
+  | "sieve"
+  | "sector";
 
 export type Game = {
   id: string;

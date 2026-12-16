@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS, CARDS, GAMES, MINERS, SETS, TITLES } from "@/lib/empire/catalog";
+import { ACHIEVEMENTS, CARDS, DIGS, GAMES, MINERS, SETS, TITLES } from "@/lib/empire/catalog";
 import type { EmpireData, Rarity } from "@/lib/empire/types";
 
 export type Quest = {
@@ -70,7 +70,7 @@ export const QUESTS: Quest[] = [
     detail: "Leg in der Archäologie einen Kern frei und ordne Jahr und Epoche.",
     xp: 35,
     sats: 12,
-    ready: (s) => GAMES.some((game) => !game.playable && s.clears[game.id]),
+    ready: (s) => archiveClearCount(s) >= 1,
   },
   {
     id: "q-three",
@@ -186,7 +186,7 @@ export function isLightningAddress(value: string) {
 }
 
 export function archiveClearCount(state: EmpireData) {
-  return GAMES.filter((game) => !game.playable && state.clears[game.id]).length;
+  return DIGS.filter((dig) => state.clears[dig.gameId]).length;
 }
 
 export type SeasonChallenge = {

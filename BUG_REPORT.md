@@ -1,7 +1,9 @@
 # Fehlerbericht
 
 Stand: 30. November 2026, Branch `fix/tests`.
-Einmaliger Lauf von `npm run lint` und `npm test`. Nichts davon ist behoben.
+Einmaliger Lauf von `npm run lint` und `npm test`. Der Befund unten ist der Stand dieses Laufs.
+
+Nachtrag, 11. Dezember 2026: behoben, siehe `PATCH.md`. Lint und Typen sind danach ohne Fehler. Die aktuellen Notizen stehen in `NOTIZEN.md`.
 
 ## Linter
 

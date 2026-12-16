@@ -16,7 +16,7 @@ const DOORS = [
   {
     to: "/vault",
     title: "Game Vault",
-    text: `Epochen von 8-Bit bis Bitcoin. ${GAMES.filter((game) => game.playable).length} Automaten laufen, der Rest liegt in der Archäologie.`,
+    text: `Epochen von 8-Bit bis Bitcoin. ${GAMES.filter((game) => game.playable).length} Automaten laufen. Die Gruben bleiben unter der Halle.`,
     icon: Joystick,
   },
   {
