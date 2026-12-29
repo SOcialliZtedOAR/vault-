@@ -1,63 +1,70 @@
 #!/usr/bin/env node
 /**
- * Deploy-time database migrator (node-postgres, `pg`).
+ * Postgres migration tool (node-postgres, `pg`).
  *
- * Runs during `npm run build` — on every Vercel deploy — applying pending files
- * in ../migrations to DATABASE_URL. Each file is applied in one transaction and
- * recorded in a `_migrations` table, so it runs once and is safe to re-run.
+ *   node scripts/migrate.mjs up       apply pending files (default, used by the build)
+ *   node scripts/migrate.mjs status   applied and pending, from `_migrations` when connected
+ *   node scripts/migrate.mjs new <name>
  *
- * The read is non-recursive, so the opt-in auth schema under migrations/auth/
- * is not applied to an app that never asked for sign-in.
- *
- * No DATABASE_URL (local / preview builds) -> skip; the PGLite fallback applies
- * the same files at startup instead (see src/lib/db.ts).
+ * Each file in migrations/ runs in one transaction and is recorded by basename.
+ * The read is non-recursive, so migrations/auth/ stays out until it is copied up.
+ * No DATABASE_URL: `up` skips and the PGLite preview applies the same files
+ * itself (see src/lib/db.ts). `status` then lists the files only.
  */
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import pg from "pg";
-import { pendingMigrations } from "./migration-plan.mjs";
+import { nextMigrationName, pendingMigrations } from "./migration-plan.mjs";
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) {
-  console.log(
-    "[migrate] DATABASE_URL not set — skipping (the PGLite fallback migrates itself).",
-  );
-  process.exit(0);
-}
-
+const databaseUrl = process.env.DATABASE_URL?.trim() || "";
 const migrationsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
 
-async function main() {
-  let entries;
+async function listFiles() {
   try {
-    entries = await readdir(migrationsDir);
+    return await readdir(migrationsDir);
   } catch {
-    console.log("[migrate] no migrations/ directory — nothing to do.");
+    return [];
+  }
+}
+
+async function withClient(run) {
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
+  const client = await pool.connect();
+  try {
+    return await run(client);
+  } finally {
+    client.release();
+    await pool.end();
+  }
+}
+
+async function appliedNames(client) {
+  await client.query(
+    "CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())",
+  );
+  return (await client.query("SELECT name FROM _migrations")).rows.map((row) => row.name);
+}
+
+async function migrateUp() {
+  if (!databaseUrl) {
+    console.log(
+      "[migrate] DATABASE_URL not set — skipping (the PGLite fallback migrates itself).",
+    );
     return;
   }
-  // An app with no schema of its own must not pay for a database connection.
+  const entries = await listFiles();
   if (pendingMigrations(entries, []).length === 0) {
     console.log("[migrate] no migrations — nothing to do.");
     return;
   }
-
-  const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
-  const client = await pool.connect();
-  try {
-    await client.query(
-      "CREATE TABLE IF NOT EXISTS _migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())",
-    );
-    const applied = (await client.query("SELECT name FROM _migrations")).rows.map(
-      (r) => r.name,
-    );
-
+  await withClient(async (client) => {
+    const applied = await appliedNames(client);
     let count = 0;
     for (const { name } of pendingMigrations(entries, applied)) {
       const text = await readFile(join(migrationsDir, name), "utf8");
       try {
         await client.query("BEGIN");
-        // pg's simple-query protocol runs a whole multi-statement file at once.
         await client.query(text);
         await client.query("INSERT INTO _migrations (name) VALUES ($1)", [name]);
         await client.query("COMMIT");
@@ -74,15 +81,44 @@ async function main() {
       count += 1;
     }
     console.log(count ? `[migrate] done — ${count} migration(s) applied.` : "[migrate] up to date.");
-  } finally {
-    client.release();
-    await pool.end();
+  });
+}
+
+async function status() {
+  const known = pendingMigrations(await listFiles(), []).map((entry) => entry.name);
+  if (!databaseUrl) {
+    console.log("[migrate] DATABASE_URL not set — file list only.");
+    for (const name of known) console.log(`pending  ${name}`);
+    if (known.length === 0) console.log("[migrate] no migrations.");
+    return;
+  }
+  const applied = new Set(await withClient(appliedNames));
+  for (const name of known) {
+    console.log(`${applied.has(name) ? "applied" : "pending"}  ${name}`);
+  }
+  for (const name of [...applied].filter((item) => !known.includes(item)).sort()) {
+    console.log(`missing  ${name}`);
   }
 }
 
-main().catch((err) => {
+async function createMigration(slug) {
+  const name = nextMigrationName(await listFiles(), slug ?? "");
+  await writeFile(join(migrationsDir, name), `-- ${name}\n`);
+  console.log(`[migrate] created ${name}`);
+}
+
+const [command = "up", ...rest] = process.argv.slice(2);
+const run =
+  command === "up"
+    ? migrateUp()
+    : command === "status"
+      ? status()
+      : command === "new"
+        ? createMigration(rest.join(" "))
+        : Promise.reject(new Error("use: up | status | new <name>"));
+
+run.catch((err) => {
   console.error("[migrate] failed:", err?.message || err);
-  // pg errors carry the context needed to debug a bad SQL file.
   for (const key of ["code", "detail", "hint", "position", "where"]) {
     if (err?.[key] != null) console.error(`[migrate]   ${key}: ${err[key]}`);
   }

@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { isMigrationFile, migrationName, pendingMigrations } from "./migration-plan.mjs";
+import { isMigrationFile, migrationName, nextMigrationName, pendingMigrations } from "./migration-plan.mjs";
 import { projectRoot } from "./with-app-env.mjs";
 
 const AUTH_MIGRATION = "0001_auth.sql";
@@ -49,6 +49,14 @@ test("pending migrations are returned in name order", () => {
       { name: "0003_c.sql", path: "/migrations/0003_c.sql" },
     ],
   );
+});
+
+test("the next file follows the highest prefix", () => {
+  assert.equal(
+    nextMigrationName(["0001_auth.sql", "0002_introductions.sql", "auth"], "Season claims"),
+    "0003_season_claims.sql",
+  );
+  assert.throws(() => nextMigrationName([], "!!!"), /empty/);
 });
 
 test("non-.sql entries are dropped (readdir also yields the auth/ directory)", () => {

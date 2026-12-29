@@ -4,7 +4,8 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 45_000,
   expect: { timeout: 10_000 },
-  workers: 1,
+  workers: process.env.CI ? 2 : 1,
+  fullyParallel: true,
   reporter: "line",
   use: {
     baseURL: "http://127.0.0.1:8080",

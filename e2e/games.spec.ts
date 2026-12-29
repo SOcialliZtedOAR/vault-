@@ -30,6 +30,11 @@ const cabinets: { id: string; title: string; control: string; starts?: boolean }
   { id: "coin-tower", title: "Münzturm", control: "Turm starten", starts: true },
   { id: "block-hop", title: "Blocksprung", control: "Bahn starten", starts: true },
   { id: "raster-light", title: "Rasterlicht", control: "Feld mischen", starts: true },
+  { id: "tape-war", title: "Tape War", control: "Bänder einlegen", starts: true },
+  { id: "lantern-link", title: "Lantern Link", control: "Kabel legen", starts: true },
+  { id: "merkle-maze", title: "Merkle-Irrgarten", control: "Schnitt öffnen", starts: true },
+  { id: "phosphor-sieve", title: "Phosphor-Sieb", control: "Sieb schütteln", starts: true },
+  { id: "sector-zero", title: "Sektor Null", control: "Presse starten", starts: true },
 ];
 
 test.beforeEach(async ({ page }) => {

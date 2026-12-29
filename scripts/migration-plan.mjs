@@ -44,3 +44,24 @@ export function pendingMigrations(paths, applied) {
     .sort((a, b) => a.name.localeCompare(b.name))
     .filter(({ name }) => !done.has(name));
 }
+
+/**
+ * Next file name after the highest `0000_` prefix already in `names`.
+ * @param {Iterable<string>} names
+ * @param {string} slug
+ * @returns {string}
+ */
+export function nextMigrationName(names, slug) {
+  const clean = slug
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  if (!clean) throw new Error("migration name is empty");
+  let max = 0;
+  for (const name of names) {
+    const match = /^(\d+)_/.exec(migrationName(name));
+    if (match) max = Math.max(max, Number(match[1]));
+  }
+  return `${String(max + 1).padStart(4, "0")}_${clean}.sql`;
+}
